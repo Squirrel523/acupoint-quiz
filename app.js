@@ -9,6 +9,17 @@ function mc(stem,correct,wrong,ex,multi=false){correct=uniq(correct);wrong=uniq(
 function match(stem,pairs,limit=5){let used=new Set(),seen=new Set();pairs=shuffle(pairs).filter(([a,b])=>{if(used.has(b)||seen.has(a))return false;used.add(b);seen.add(a);return true}).slice(0,limit);if(pairs.length<2)return null;return {stem,pairs,opts:shuffle(pairs.map(p=>p[1])),ex:pairs.map(p=>p.join(' → ')).join('\n')};}
 const desc=r=>`${r.p}｜${r.m}｜${r.k}${r.d?'\n'+r.d:''}`;
 function eligible(i){return R[i].filter(r=>i!==5||!filter||r.m===filter)}
+// 獨立特定穴屬性：不以題庫章節標題作為答案。
+function classificationLabel(i,r){
+ if(i===5)return r.k; // 井、滎、輸、經、合分開
+ if(i===6)return ['背俞穴','募穴','原穴'].find(k=>r.k.endsWith(k));
+ if(i===7||i===8)return '絡穴';
+ if(i===9||i===10)return '郄穴';
+ if(i===12)return '天窗穴';
+ return C[i];
+}
+const classificationPool=uniq(baseIds.flatMap(i=>R[i].map(r=>classificationLabel(i,r))));
+const classificationOf=p=>uniq(baseIds.flatMap(i=>R[i].filter(r=>r.p===p).map(r=>classificationLabel(i,r))));
 function gen(i){let a=eligible(i),b=R[i],r=pick(a),type=Math.floor(Math.random()*7), label=C[i];
 if(i===20){
  const names=b.map(x=>x.p), outside=points.filter(p=>!names.includes(p));
@@ -26,7 +37,7 @@ if(i<14){if(!r)return null;
  if(type===2){let yes=Math.random()<.5, multi=Math.random()<.5, inside=uniq(a.map(x=>x.p)),outside=points.filter(p=>!b.some(x=>x.p===p));let correct=shuffle(yes?inside:outside).slice(0,multi?2:1);return mc(`下列${multi?'哪些':'何者'}${yes?'屬於':'不屬於'}${label}${yes&&i===5&&filter?'（'+filter+'）':''}？`,correct,yes?outside:inside,`本類穴位：${uniq(b.map(x=>x.p)).join('、')}`,multi&&correct.length>1);}
  if(type===3){if(i===5){let group=b.filter(x=>x.m===r.m);return match(`${r.m}五輸穴配對`,group.map(x=>[x.k,x.p]));}if(i===12)return match('天窗穴與所屬經絡配對',a.map(x=>[x.p,x.m]));return match(`${label}配對`,a.map(x=>[x.p,x.k||x.m]));}
  if(type===4 && i<2){let pair=PAIRS[i].find(x=>x[0].split('＋').includes(r.p));if(pair){let others=PAIRS[i].filter(x=>x!==pair);return mc(`依講義，下列哪組${label}配對對應「${pair[1]}」？`,[pair[0]],others.map(x=>x[0]),pair.join('\n'));}}
- if(type===4 && i===2)return mc(`四總穴歌訣「${r.k}」對應何穴？`,[r.p],b.map(x=>x.p),desc(r));
+ if(type===4 && i===2)return mc(`依四總穴，主治「${r.k}」應取何穴？`,[r.p],b.map(x=>x.p),desc(r));
  if(type===4 && [7,8,9,10,13].includes(i))return mc(`依講義，何穴的定位及主治記載為：${r.d}？`,[r.p],b.map(x=>x.p),desc(r));
  if(i===5)return mc(`${r.p}是${r.m}的哪一種五輸穴？`,[r.k],['井穴','滎穴','輸穴','經穴','合穴'],desc(r));
  if(i===12)return mc(`${r.p}屬於天牖五部還是後世增補天窗穴？`,[r.k],['天牖五部','後世增補天窗穴'],desc(r));
@@ -36,7 +47,7 @@ if(i<14){if(!r)return null;
  if(i===16){let x=pick(eligible(6).filter(r=>r.k.endsWith('募穴')));if(!x)return null;return mc(`${x.k}為何穴，且位於何經？`,[x.p+'／'+x.m],R[6].filter(r=>r.k.endsWith('募穴')).map(r=>r.p+'／'+r.m).concat(meridians.filter(m=>m!==x.m).map(m=>x.p+'／'+m)),desc(x));}
  if(i===17){let x=pick(all);if(!x)return null;let aa=attrs(x.p);let k=pick(aa);return mc(`下列何穴屬於${k}？`,[x.p],points.filter(p=>!attrs(p).includes(k)),aa.join('\n'));}
  if(i===18){let x=pick(eligible(5));if(!x)return null;let rules={'井穴':'心下滿','滎穴':'身熱','輸穴':'體重節痛','經穴':'喘咳寒熱','合穴':'逆氣而泄'};return mc(`${x.p}（${x.m}）的五行及《難經》五輸穴主治配對為何？`,[x.d+'／'+rules[x.k]],Object.values(rules).flatMap(v=>[...'木火土金水'].map(e=>e+'／'+v)),desc(x)+'；'+rules[x.k]);}
- if(i===19){let x=pick(all);if(!x)return null;let cats=baseIds.map(j=>R[j].some(r=>r.p===x.p)?C[j]:null).filter(Boolean);return mc(`${x.p}屬於下列哪${cats.length>1?'些':'個'}分類？`,shuffle(cats).slice(0,3),baseIds.map(j=>C[j]).filter(c=>!cats.includes(c)),cats.join('、'),cats.length>1);}
+ if(i===19){let x=pick(all);if(!x)return null;let cats=classificationOf(x.p);let correct=shuffle(cats).slice(0,3);return mc(`下列${correct.length>1?'哪些':'何者'}為${x.p}的特定穴屬性？`,correct,classificationPool.filter(c=>!cats.includes(c)),`${x.p}的特定穴屬性：${cats.join('、')}`,correct.length>1);}
 }
 function create(i){for(let t=0;t<40;t++){let q=gen(i);if(q)return {...q,category:C[i]}}return null;}
 function setup(){ $('#home').hidden=true;root.innerHTML=`<h2>${fixed===null?'測驗設定':esc(C[fixed])}</h2>${fixed===null?`<label>測驗範圍<select id="mode"><option value="all">全範圍混合</option>${C.map((c,i)=>`<option value="${i}">${esc(c)}</option>`).join('')}</select></label>`:''}<label id="filterWrap" ${fixed===5?'':'hidden'}>指定經絡<select id="filter"><option value="">不限經絡</option>${uniq(R[5].map(r=>r.m)).map(m=>`<option>${esc(m)}</option>`).join('')}</select></label>${fixed===null?'<label>題數<select id="count">'+[5,10,15,20,21,30,40].map(n=>`<option ${n===21?'selected':''}>${n}</option>`).join('')+'</select></label>':''}<button class="primary" id="start">${fixed===null?'開始測驗':'開始作答'}</button><p class="muted">逐題批改・選項隨機・配合題</p>`;if(fixed===null)$('#mode').onchange=()=>{const show=$('#mode').value==='5';$('#filterWrap').hidden=!show;if(!show)$('#filter').value=''};$('#start').onclick=()=>{mode=fixed===null?$('#mode').value:String(fixed);filter=mode==='5'?$('#filter').value:'';total=fixed===null?Number($('#count').value):1;let ids=mode==='all'?shuffle(C.map((_,i)=>i)):[Number(mode)];queue=[];for(let j=0;j<total;j++){let q=create(ids[j%ids.length]);if(q)queue.push(q)}if(!queue.length){root.insertAdjacentHTML('beforeend','<p>此範圍沒有適合題目，請重新選擇。</p>');return}pos=score=0;show()}}
